@@ -118,15 +118,14 @@ export async function registerFinancialUpload(a: { startupId: string; month: str
     return { error: error.code === "23505" ? "Another file already uses that slot. Has 016_financial_extra.sql been run?" : "The file could not be saved." };
   }
 
-  if (ctx.profile.role !== "admin") {
-    await notifyAdmins({
-      type: "financial_submitted",
-      title: `${nameOf(ctx.profile)} submitted ${await slotLabel({ doc_type: a.docType, slot_id: a.slotId })}`,
-      body: `${monthLong(a.month)} · ${ctx.startup.name}`,
-      link: "/financial",
-      startupId: a.startupId,
-    }, ctx.profile.id);
-  }
+  // Only a startup reaches this point (checked above), so admins are always notified.
+  await notifyAdmins({
+    type: "financial_submitted",
+    title: `${nameOf(ctx.profile)} submitted ${await slotLabel({ doc_type: a.docType, slot_id: a.slotId })}`,
+    body: `${monthLong(a.month)} · ${ctx.startup.name}`,
+    link: "/financial",
+    startupId: a.startupId,
+  }, ctx.profile.id);
   revalidatePath("/financial");
   return {};
 }
