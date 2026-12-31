@@ -54,7 +54,7 @@ export async function sendTicket(_prev: TicketState, formData: FormData): Promis
     screen: text(formData.get("screen"), 60),
   });
   const sent = await sendEmail(to, mail.subject, mail.html, mail.text, { replyTo: profile.email, attachments });
-  if (!sent.ok) return { error: "The ticket could not be sent. Please try again in a moment." };
+  if (!sent.ok) return { error: `The ticket could not be sent (${sent.error}). Please try again in a moment.` };
 
   recent.set(profile.id, [...mine, now]);
   return { ok: Date.now() };

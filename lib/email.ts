@@ -44,7 +44,7 @@ export async function sendEmail(to: string, subject: string, html: string, text:
     } catch {
       /* keep the generic message */
     }
-    if (process.env.NODE_ENV !== "production") console.error("[email] Resend error:", res.status, message);
+    console.error("[email] Resend error:", res.status, message);
     return { ok: false, error: message };
   } catch (e) {
     if (process.env.NODE_ENV !== "production") console.error("[email] could not reach Resend:", e);
