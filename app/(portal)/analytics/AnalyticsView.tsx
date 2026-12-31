@@ -89,7 +89,8 @@ function StatDrawer({ title, sub, d, onClose }: { title: string; sub: string; d:
 /** Half-rings, one per phase status. Each ring's length is that status's share of all phases. */
 function Ring({ slices, rows, i, live }: { slices: RingSlice[]; rows: StartupStat[]; i: number; live?: Record<string, { startup: string; name: string; note: string }[]> }) {
   const [sel, setSel] = useState<RingSlice | null>(null);
-  const total = slices.reduce((n, s) => n + s.count, 0) || 1;
+  const count = slices.reduce((n, s) => n + s.count, 0);
+  const total = count || 1; // only for the shares below, so an empty list never divides by zero
   const cx = 130, cy = 128;
   return (
     <div className="an-card an-ring" style={{ "--i": i } as React.CSSProperties}>
@@ -106,8 +107,8 @@ function Ring({ slices, rows, i, live }: { slices: RingSlice[]; rows: StartupSta
             </g>
           );
         })}
-        <text x={cx} y={cy - 22} textAnchor="middle" className="an-ring-total">{total}</text>
-        <text x={cx} y={cy - 4} textAnchor="middle" className="an-ring-cap">phases</text>
+        <text x={cx} y={cy - 22} textAnchor="middle" className="an-ring-total">{count}</text>
+        <text x={cx} y={cy - 4} textAnchor="middle" className="an-ring-cap">{count === 1 ? "phase" : "phases"}</text>
       </svg>
       <ul className="an-legend">
         {slices.map((s) => (
