@@ -3,13 +3,14 @@
 import { revalidatePath } from "next/cache";
 import { requireRole } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { emailConfigured, loginDetailsEmail, sendEmail } from "@/lib/email";
 
 export type CreateState = {
   error?: string;
   ok?: number;
-  created?: { name: string; username: string; email: string; password: string; role: "admin" | "employee" };
+  created?: { name: string; username: string; email: string; password: string; role: "admin" | "employee"; emailed?: boolean; emailProblem?: string | null };
 };
-export type PasswordState = { error?: string; ok?: number };
+export type PasswordState = { error?: string; ok?: number; emailed?: boolean; emailProblem?: string | null };
 
 const USERNAME = /^[a-z0-9._-]{3,32}$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -63,7 +64,18 @@ export async function createEmployee(_prev: CreateState, formData: FormData): Pr
   }
 
   revalidatePath("/manage-employees");
-  return { ok: Date.now(), created: { name, username, email, password, role } };
+
+  // Email the login details. If email isn't set up, or sending fails, nothing is rolled back:
+  // the admin sees a note and shares the details by hand.
+  let emailed = false;
+  let emailProblem: string | null = null;
+  if (emailConfigured()) {
+    const mail = loginDetailsEmail({ startup: name, username, password });
+    const sent = await sendEmail(email, mail.subject, mail.html, mail.text);
+    emailed = sent.ok;
+    if (!sent.ok) emailProblem = sent.error;
+  }
+  return { ok: Date.now(), created: { name, username, email, password, role, emailed, emailProblem } };
 }
 
 type Db = ReturnType<typeof createAdminClient>;
@@ -110,7 +122,7 @@ export async function resetEmployeePassword(_prev: PasswordState, formData: Form
 
   const admin = createAdminClient();
   if (await blockedBySuper(admin, id, me)) return { error: "Only a super admin can change a super admin's password." };
-  const { data: target } = await admin.from("profiles").select("id").eq("id", id).in("role", ["employee", "admin"]).maybeSingle();
+  const { data: target } = await admin.from("profiles").select("id, email, full_name, username").eq("id", id).in("role", ["employee", "admin"]).maybeSingle();
   if (!target) return { error: "That employee no longer exists." };
 
   const { error } = await admin.auth.admin.updateUserById(id, { password });
@@ -119,5 +131,12 @@ export async function resetEmployeePassword(_prev: PasswordState, formData: Form
   // A password the admin chose is only temporary: the person picks their own at next sign-in.
   // (Not for the admin's own account, who can use the key icon in the sidebar instead.)
   if (id !== me.id) await admin.from("profiles").update({ must_change_password: true }).eq("id", id);
+
+  // Tell the person (not when you reset your own). A failed email changes nothing: the admin sees a note.
+  if (id !== me.id && target.email && emailConfigured()) {
+    const mail = loginDetailsEmail({ startup: (target.full_name ?? target.username) as string, username: target.username as string, password, reset: true });
+    const sent = await sendEmail(target.email as string, mail.subject, mail.html, mail.text);
+    return { ok: Date.now(), emailed: sent.ok, emailProblem: sent.ok ? null : sent.error };
+  }
   return { ok: Date.now() };
 }

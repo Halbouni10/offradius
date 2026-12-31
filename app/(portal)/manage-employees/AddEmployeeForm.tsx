@@ -144,7 +144,12 @@ export default function AddEmployeeForm({ canCreateSuper = false }: { canCreateS
 
         {state.created && !pending && !state.error && (
           <div className="mg-ok" role="status" style={{ marginTop: 12 }}>
-            ✓ {state.created.name} was added to your team.
+            ✓ {state.created.name} was added to your team.{" "}
+            {state.created.emailed
+              ? `Their login details were emailed to ${state.created.email}.`
+              : state.created.emailProblem
+                ? `The email could not be sent (${state.created.emailProblem}). Please share the login details yourself.`
+                : "No email was sent, so please share the login details yourself."}
           </div>
         )}
       </form>

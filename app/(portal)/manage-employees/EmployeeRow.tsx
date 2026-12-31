@@ -178,7 +178,13 @@ function ResetForm({ id, onDone }: { id: string; onDone: () => void }) {
       />
       <button type="submit" className="post-btn" disabled={pending}>{pending ? "Saving…" : "Save"}</button>
       {state.error && <div className="feed-error">{state.error}</div>}
-      {state.ok && <div className="mg-ok">Password changed. Share it with them. They will choose their own at next sign-in.</div>}
+      {state.ok && (
+        <div className="mg-ok">
+          {state.emailed
+            ? "Password changed, and the new login details were emailed to them. They will choose their own at next sign-in."
+            : "Password changed. Share it with them yourself" + (state.emailProblem ? ` (the email could not be sent: ${state.emailProblem})` : "") + ". They will choose their own at next sign-in."}
+        </div>
+      )}
     </form>
   );
 }
