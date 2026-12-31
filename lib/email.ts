@@ -320,3 +320,21 @@ export function phaseEmail(args: { phase: string; statusLabel: string; intro: st
   const text = `${args.intro}\n\n${args.phase}\nStatus: ${args.statusLabel}${info.notes ? `\n${info.notes}` : ""}\n\nView it here: ${url}`;
   return { subject, html, text };
 }
+
+/** Sent to Offradius staff when a startup uploads a document or comments on one. */
+export function staffNoticeEmail(args: { area: "Financial" | "Legal"; subject: string; title: string; intro: string; startup: string; note?: string | null; path: string }) {
+  const url = portalUrl(args.path);
+  const info: EventMailInfo = { title: args.title, kindLabel: args.area, when: args.startup, location: null, notes: args.note ?? null };
+  const html = eventShell({
+    heading: args.subject,
+    intro: args.intro,
+    accent: "#2c2a27",
+    event: info,
+    whenLabel: "Startup",
+    buttonLabel: "Open in the portal",
+    buttonUrl: url,
+    footnote: "You're receiving this because you're on the Offradius team for this startup.",
+  });
+  const text = `${args.intro}\n\n${args.title}\nStartup: ${args.startup}${args.note ? `\n${args.note}` : ""}\n\nOpen it here: ${url}`;
+  return { subject: args.subject, html, text };
+}

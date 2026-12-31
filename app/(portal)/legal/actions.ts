@@ -7,7 +7,8 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { listStartups } from "@/lib/startups";
 import { COMMENT_MAX, LEGAL_BUCKET, LEGAL_MAX_BYTES, type LgFile } from "@/lib/legal";
-import { notify, notifyAdmins } from "@/lib/notifications";
+import { notify, notifyStaff } from "@/lib/notifications";
+import { staffNoticeEmail } from "@/lib/email";
 import { DriveError, driveConfigured, driveEmail, folderInfo, isInside, listFolder, parseFolderId, type DriveItem } from "@/lib/drive";
 
 type Result<T extends object = object> = ({ error: string } & Partial<Record<keyof T, never>>) | ({ error?: undefined } & T);
@@ -23,6 +24,12 @@ async function startupFor(startupId: string) {
 }
 
 const nameOf = (p: { full_name: string | null; username: string }) => p.full_name ?? p.username;
+
+/** True when this file or folder is locked away from that person (admins are never locked out). */
+const lockedFor = async (userId: string, startupId: string, folderId: string | null, fileId: string | null) => {
+  const { data } = await createAdminClient().rpc("legal_locked_for", { p_user: userId, p_startup: startupId, p_folder: folderId, p_file: fileId });
+  return data === true;
+};
 
 /* ------------------------------------------------------------------ folders */
 
@@ -112,6 +119,22 @@ export async function registerUpload(args: { startupId: string; folderId: string
   if (error || !row) {
     await admin.storage.from(LEGAL_BUCKET).remove([args.path]); // don't leave an orphan behind
     return { error: "The file could not be saved to the archive." };
+  }
+  // A startup's upload: tell the Offradius team for this startup (bell for all, email for all but super admins),
+  // except people who are not allowed to see this file.
+  if (ctx.profile.role === "startup") {
+    const startup = ctx.startup.name;
+    await notifyStaff(
+      args.startupId,
+      { type: "legal_upload", title: `${nameOf(ctx.profile)} uploaded “${name}”`, body: `Legal · ${startup}`, link: "/legal" },
+      {
+        allow: async (id) => !(await lockedFor(id, args.startupId, args.folderId, row.id as string)),
+        mail: staffNoticeEmail({
+          area: "Legal", subject: `${startup} uploaded “${name}”`, title: name,
+          intro: `${nameOf(ctx.profile)} from ${startup} uploaded a file to the legal archive.`, startup, path: "/legal",
+        }),
+      }
+    );
   }
   revalidatePath("/legal");
   return { file: row as LgFile };
@@ -414,13 +437,20 @@ export async function requestRemoval(kind: Kind, id: string): Promise<Result> {
   }
 
   const startup = (await listStartups()).find((s) => s.id === target.startup_id);
-  await notifyAdmins({
-    type: "removal_requested",
-    title: `${nameOf(profile)} asked to remove a ${kind}`,
-    body: `“${target.name}”${startup ? ` · ${startup.name}` : ""}`,
-    link: "/legal",
-    startupId: target.startup_id,
-  });
+  // Tell every admin and the employees assigned to this startup, except people who may not see the item.
+  let folderOfFile: string | null = null;
+  if (kind === "file") {
+    const { data: f } = await admin.from("legal_files").select("folder_id").eq("id", id).maybeSingle();
+    folderOfFile = (f?.folder_id as string | null | undefined) ?? null;
+  }
+  await notifyStaff(
+    target.startup_id as string,
+    { type: "removal_requested", title: `${nameOf(profile)} asked to remove a ${kind}`, body: `“${target.name}”${startup ? ` · ${startup.name}` : ""}`, link: "/legal" },
+    {
+      except: profile.id,
+      allow: async (userId) => !(await lockedFor(userId, target.startup_id as string, kind === "folder" ? id : folderOfFile, kind === "file" ? id : null)),
+    }
+  );
   revalidatePath("/legal");
   return {};
 }

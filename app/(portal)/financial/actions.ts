@@ -6,9 +6,9 @@ import { requireProfile, requireRole } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { listStartups } from "@/lib/startups";
-import { notify, notifyAdmins } from "@/lib/notifications";
+import { notify, notifyStaff, startupName } from "@/lib/notifications";
 import { defer } from "@/lib/event-mail";
-import { documentRequestEmail, emailConfigured, sendEmail } from "@/lib/email";
+import { documentRequestEmail, emailConfigured, sendEmail, staffNoticeEmail } from "@/lib/email";
 import {
   DOC_TYPES, FIN_BUCKET, FIN_COMMENT_MAX, FIN_EXTENSIONS, FIN_MAX_BYTES, FIN_MAX_EXTRAS, FIN_MAX_FILES, FIN_SLOT_NAME_MAX,
   FIGURE_FIELDS, defaultDue, dueLabel, isFigureType, isMonthKey, monthLong, parseAmount, toPeriod,
@@ -118,14 +118,20 @@ export async function registerFinancialUpload(a: { startupId: string; month: str
     return { error: error.code === "23505" ? "Another file already uses that slot. Has 016_financial_extra.sql been run?" : "The file could not be saved." };
   }
 
-  // Only a startup reaches this point (checked above), so admins are always notified.
-  await notifyAdmins({
-    type: "financial_submitted",
-    title: `${nameOf(ctx.profile)} submitted ${await slotLabel({ doc_type: a.docType, slot_id: a.slotId })}`,
-    body: `${monthLong(a.month)} · ${ctx.startup.name}`,
-    link: "/financial",
-    startupId: a.startupId,
-  }, ctx.profile.id);
+  // Only a startup reaches this point (checked above). Tell the Offradius team for this startup:
+  // a bell for every admin and assigned employee, plus an email for all of them except super admins.
+  const label = await slotLabel({ doc_type: a.docType, slot_id: a.slotId });
+  await notifyStaff(
+    a.startupId,
+    { type: "financial_submitted", title: `${nameOf(ctx.profile)} submitted ${label}`, body: `${monthLong(a.month)} · ${ctx.startup.name}`, link: "/financial" },
+    {
+      mail: staffNoticeEmail({
+        area: "Financial", subject: `${ctx.startup.name} submitted ${label}`, title: label,
+        intro: `${nameOf(ctx.profile)} from ${ctx.startup.name} uploaded a financial document for ${monthLong(a.month)}.`,
+        startup: ctx.startup.name, path: "/financial",
+      }),
+    }
+  );
   revalidatePath("/financial");
   return {};
 }
@@ -227,9 +233,19 @@ export async function addFinancialComment(docId: string, rawBody: string): Promi
   if (error) return { error: "The comment could not be posted." };
 
   // Tell the other side: a startup's comment goes to the admins, staff comments go to the startup.
-  const what = { type: "financial_comment", title: `${nameOf(profile)} commented on ${await slotLabel(doc)}`, body: `${monthLong(String(doc.month).slice(0, 7))} · ${body.length > 100 ? `${body.slice(0, 97)}…` : body}`, link: "/financial", startupId: doc.startup_id };
-  if (profile.role === "startup") await notifyAdmins(what, profile.id);
-  else await notify((await startupLoginIds(doc.startup_id)).filter((id) => id !== profile.id), what);
+  const label = await slotLabel(doc);
+  const what = { type: "financial_comment", title: `${nameOf(profile)} commented on ${label}`, body: `${monthLong(String(doc.month).slice(0, 7))} · ${body.length > 100 ? `${body.slice(0, 97)}…` : body}`, link: "/financial", startupId: doc.startup_id };
+  if (profile.role === "startup") {
+    const startup = await startupName(doc.startup_id);
+    await notifyStaff(doc.startup_id, what, {
+      except: profile.id,
+      mail: staffNoticeEmail({
+        area: "Financial", subject: `${startup} commented on ${label}`, title: label,
+        intro: `${nameOf(profile)} from ${startup} commented on a financial document.`,
+        startup, note: body.length > 300 ? `${body.slice(0, 297)}…` : body, path: "/financial",
+      }),
+    });
+  } else await notify((await startupLoginIds(doc.startup_id)).filter((id) => id !== profile.id), what);
 
   revalidatePath("/financial");
   return {};
@@ -341,13 +357,11 @@ export async function askToRemoveRequest(slotId: string): Promise<Result> {
   }).eq("id", slotId);
   if (error) return { error: "The request could not be sent." };
 
-  await notifyAdmins({
-    type: "financial_removal",
-    title: `${nameOf(profile)} asked to remove "${slot.name}"`,
-    body: `${monthLong(String(slot.month).slice(0, 7))} · waiting for an admin`,
-    link: "/financial",
-    startupId: slot.startup_id as string,
-  }, profile.id);
+  await notifyStaff(
+    slot.startup_id as string,
+    { type: "financial_removal", title: `${nameOf(profile)} asked to remove "${slot.name}"`, body: `${monthLong(String(slot.month).slice(0, 7))} · waiting for an admin`, link: "/financial" },
+    { except: profile.id }
+  );
   revalidatePath("/financial");
   return {};
 }
