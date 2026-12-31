@@ -1938,7 +1938,9 @@ html[data-intro="reveal"] .rise { animation-play-state: running; }
 .cf-bar .ghost-btn, .cf-bar .post-btn { min-width: 120px; }
 .post-btn.cf-danger { background: linear-gradient(135deg, #d9503f, var(--danger)); box-shadow: 0 8px 18px -8px rgba(179, 56, 44, 0.8); }
 
-.mg-chips { flex-wrap: nowrap; flex: none; }
+.mg-chips { flex-wrap: wrap; flex: 0 1 auto; }
+.mg-who { flex: 1 1 150px; }
+.mg-who strong { overflow-wrap: anywhere; }
 .chip { white-space: nowrap; }
 .mg-row-main { flex-basis: 420px; }
 
