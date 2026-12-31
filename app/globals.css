@@ -1334,10 +1334,10 @@ html[data-intro="reveal"] .rise { animation-play-state: running; }
 .cp-card > p { margin: 0 0 20px; color: var(--muted); font-size: 15px; line-height: 1.5; }
 .cp-form { display: flex; flex-direction: column; gap: 14px; }
 .cp-form label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
-.cp-form input[type="password"], .cp-form input[type="text"] {
+.cp-form input[type="password"], .cp-form input[type="text"], .cp-form textarea {
   padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); font: inherit; font-size: 15px; outline: 0; background: var(--surface-2);
 }
-.cp-form input:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(44, 42, 39, 0.15); background: var(--card); }
+.cp-form input:focus, .cp-form textarea:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(44, 42, 39, 0.15); background: var(--card); }
 .cp-form .cp-show { flex-direction: row; align-items: center; gap: 8px; font-weight: 500; color: var(--muted); }
 .cp-form .post-btn { padding: 13px 24px; margin-top: 4px; }
 .cp-out { display: block; margin: 14px auto 0; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
@@ -2563,7 +2563,7 @@ html[data-intro="reveal"] .rise { animation-play-state: running; }
   html, body { background: #fff !important; color: #2a2926; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   /* Hidden without display:none, so the cards' entrance animations don't replay when printing ends (it looked like a reload). */
-  .sidebar, .mobile-bar, .topbar, .pulse-hero, .an-grid, .an-table-card, .an-demo, .an-export, .theme-toggle {
+  .sidebar, .mobile-bar, .m-bar, .m-scrim, .topbar, .pulse-hero, .an-grid, .an-table-card, .an-demo, .an-export, .theme-toggle {
     visibility: hidden !important; position: absolute !important; height: 0 !important; width: 0 !important; overflow: hidden !important;
     margin: 0 !important; padding: 0 !important; border: 0 !important; pointer-events: none !important;
   }
@@ -2941,3 +2941,29 @@ h1, h2, h3, h4 { letter-spacing: -0.03em; }
   html[data-menu="open"] .m-scrim { opacity: 1; pointer-events: auto; }
   html[data-menu="open"] body { overflow: hidden; }
 }
+
+/* ---------- "Report a problem": the sidebar button and the form ---------- */
+.report-btn {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+  margin-top: auto; padding: 10px 12px; border-radius: 12px; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.14); background: transparent; color: #d6d0c6;
+  font: inherit; font-size: 13.5px; font-weight: 600; transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.report-btn:hover { background: rgba(255, 255, 255, 0.08); color: #fff; border-color: rgba(255, 255, 255, 0.28); }
+.report-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cp-form textarea { resize: vertical; min-height: 88px; font: inherit; font-weight: 400; line-height: 1.5; }
+.rp-lead { margin: 0; font-size: 14px; line-height: 1.55; color: var(--muted); }
+.rp-shots { display: flex; flex-direction: column; gap: 8px; font-size: 13px; font-weight: 600; }
+.rp-shots em { font-style: normal; font-weight: 500; color: var(--muted); }
+.rp-shots ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.rp-shots li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-radius: 10px; background: var(--bg); font-weight: 500; }
+.rp-shots li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-shots li button { border: 0; background: transparent; font-size: 20px; line-height: 1; cursor: pointer; color: var(--muted); }
+.rp-shots li button:hover { color: var(--ink); }
+.rp-add { display: inline-flex; align-self: flex-start; padding: 9px 14px; border-radius: 10px; border: 1px dashed var(--line-strong); cursor: pointer; font-weight: 600; color: var(--ink); }
+.rp-add:hover { background: var(--bg); }
+.rp-add input { display: none; }
+.rp-shots small { color: var(--danger); font-weight: 500; }
+
+/* The button takes over the "push to the bottom" job, so it sits right above the user card. */
+.report-btn ~ .sidebar-user { margin-top: 10px; } /* ~ not +: the form's hidden dialog sits between them */

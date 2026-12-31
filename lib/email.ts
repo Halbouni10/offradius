@@ -18,7 +18,9 @@ export function emailConfigured(): boolean {
 
 export type SendResult = { ok: true } | { ok: false; error: string };
 
-export async function sendEmail(to: string, subject: string, html: string, text: string): Promise<SendResult> {
+export type EmailExtras = { replyTo?: string; attachments?: { filename: string; content: string }[] };
+
+export async function sendEmail(to: string, subject: string, html: string, text: string, extra: EmailExtras = {}): Promise<SendResult> {
   const key = process.env.RESEND_API_KEY;
   if (!key) return { ok: false, error: "Email sending isn't set up yet." };
 
@@ -26,7 +28,11 @@ export async function sendEmail(to: string, subject: string, html: string, text:
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: process.env.EMAIL_FROM || DEFAULT_FROM, to: [to], subject, html, text }),
+      body: JSON.stringify({
+        from: process.env.EMAIL_FROM || DEFAULT_FROM, to: [to], subject, html, text,
+        ...(extra.replyTo ? { reply_to: extra.replyTo } : {}),
+        ...(extra.attachments?.length ? { attachments: extra.attachments } : {}),
+      }),
       cache: "no-store",
     });
     if (res.ok) return { ok: true };
@@ -337,4 +343,56 @@ export function staffNoticeEmail(args: { area: "Financial" | "Legal"; subject: s
   });
   const text = `${args.intro}\n\n${args.title}\nStartup: ${args.startup}${args.note ? `\n${args.note}` : ""}\n\nOpen it here: ${url}`;
   return { subject: args.subject, html, text };
+}
+
+/** A problem report ("ticket") sent from inside the portal to the person who looks after it. */
+export function ticketEmail(args: {
+  title: string; details: string; steps: string; reporter: string; role: string; email: string;
+  page: string; browser: string; screen: string; images: number;
+}) {
+  const subject = `[Offradius ticket] ${args.title}`;
+  const when = new Date().toLocaleString("en-GB", { timeZone: "Africa/Cairo", dateStyle: "medium", timeStyle: "short" });
+  const row = (label: string, value: string) =>
+    `<tr><td style="padding:6px 0;width:96px;font-size:12px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:#6f6b64;vertical-align:top;">${esc(label)}</td><td style="padding:6px 0;font-size:14.5px;color:#1f1e1c;word-break:break-word;">${value}</td></tr>`;
+  const block = (label: string, value: string) =>
+    `<p style="margin:22px 0 6px;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#6f6b64;">${esc(label)}</p>
+     <div style="padding:14px 16px;background:#f4f2ee;border-radius:12px;font-size:15px;line-height:1.6;white-space:pre-wrap;word-break:break-word;">${esc(value)}</div>`;
+  const pageLink = /^https?:\/\//i.test(args.page) ? `<a href="${esc(args.page)}" style="color:#2c2a27;">${esc(args.page)}</a>` : esc(args.page || "-");
+
+  const html = `<!doctype html>
+<html><body style="margin:0;padding:0;background:#ebe8e1;font-family:'Inter Tight','Helvetica Neue',Segoe UI,Helvetica,Arial,sans-serif;color:#1f1e1c;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#ebe8e1;padding:32px 16px;">
+  <tr><td align="center">
+    <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:20px;overflow:hidden;">
+      <tr><td style="background:#1f1e1c;padding:28px 36px;">
+        <span style="font-size:24px;font-weight:500;letter-spacing:-0.03em;color:#f4f2ee;">offradius</span>
+        <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:#d6d0c6;margin-left:6px;"></span>
+      </td></tr>
+      <tr><td style="padding:34px 36px 30px;">
+        <span style="display:inline-block;padding:4px 12px;border-radius:999px;background:#2c2a27;color:#ffffff;font-size:12px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;">Ticket</span>
+        <h1 style="margin:14px 0 14px;font-size:24px;letter-spacing:-0.02em;">${esc(args.title)}</h1>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+          ${row("From", `${esc(args.reporter)} (${esc(args.role)}) &middot; <a href="mailto:${esc(args.email)}" style="color:#2c2a27;">${esc(args.email)}</a>`)}
+          ${row("Page", pageLink)}
+          ${row("When", esc(when) + " (Cairo)")}
+          ${row("Browser", esc(args.browser || "-"))}
+          ${row("Screen", esc(args.screen || "-"))}
+        </table>
+        ${block("What they found", args.details)}
+        ${block("How they found it (steps)", args.steps)}
+        <p style="margin:22px 0 0;font-size:13.5px;color:#6f6b64;">${args.images ? `${args.images} screenshot${args.images === 1 ? "" : "s"} attached.` : "No screenshots attached."} Reply to this email to answer ${esc(args.reporter)} directly.</p>
+      </td></tr>
+    </table>
+  </td></tr>
+</table>
+</body></html>`;
+
+  const text = [
+    `Ticket: ${args.title}`, ``,
+    `From: ${args.reporter} (${args.role}) <${args.email}>`, `Page: ${args.page || "-"}`, `When: ${when} (Cairo)`,
+    `Browser: ${args.browser || "-"}`, `Screen: ${args.screen || "-"}`, ``,
+    `WHAT THEY FOUND`, args.details, ``, `HOW THEY FOUND IT (STEPS)`, args.steps, ``,
+    args.images ? `${args.images} screenshot(s) attached.` : `No screenshots attached.`,
+  ].join("\n");
+  return { subject, html, text };
 }

@@ -1,5 +1,6 @@
 import CairoTime from "@/components/CairoTime";
 import MobileMenu from "@/components/MobileMenu";
+import ReportProblem from "@/components/ReportProblem";
 import ThemeToggle from "@/components/ThemeToggle";
 import { requireProfile } from "@/lib/auth";
 import { NAV_ITEMS } from "@/lib/nav";
@@ -69,6 +70,8 @@ export default async function PortalLayout({ children }: { children: React.React
         <NavLinks items={items} />
 
         <CairoTime />
+
+        <ReportProblem />
 
         <div className="sidebar-user">
           <div className="su-top">
