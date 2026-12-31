@@ -44,8 +44,8 @@ export const requireSignedIn = cache(async (): Promise<Profile> => {
   const { data: profile } = await supabase.from("profiles").select("*").eq("id", userId).single();
 
   if (!profile || !profile.active) {
-    await supabase.auth.signOut();
-    redirect("/login");
+    // A page cannot clear the login cookie, so send the browser to a route that does (see app/auth/expired).
+    redirect("/auth/expired");
   }
   return profile as Profile;
 });
