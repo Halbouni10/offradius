@@ -1,4 +1,5 @@
 import CairoTime from "@/components/CairoTime";
+import MobileMenu from "@/components/MobileMenu";
 import ThemeToggle from "@/components/ThemeToggle";
 import { requireProfile } from "@/lib/auth";
 import { NAV_ITEMS } from "@/lib/nav";
@@ -53,6 +54,7 @@ export default async function PortalLayout({ children }: { children: React.React
   return (
     <div className="shell">
       {brand && splash && <StartupSplash name={brand.name} logo={brand.logo} tint={tintOf(brand.name)} />}
+      <MobileMenu brand={brand?.name} />
       <aside className="sidebar">
         {brand ? (
           <div className="brand-startup">

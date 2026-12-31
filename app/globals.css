@@ -2904,3 +2904,40 @@ h1, h2, h3, h4 { letter-spacing: -0.03em; }
 :root[data-theme="dark"] .auth-main .input-wrap input { background: #fff; border-color: #cfcac1; color: #2a2926; }
 :root[data-theme="dark"] .auth-main .input-wrap input::placeholder { color: #a39e95; }
 :root[data-theme="dark"] .auth-main .input-wrap input:focus { border-color: #2c2a27; box-shadow: 0 0 0 4px rgba(44, 42, 39, 0.12); }
+
+/* ---------- Phone menu: below 860px the sidebar becomes a drawer opened from a slim top bar ---------- */
+.m-bar, .m-scrim { display: none; }
+@media (max-width: 860px) {
+  .m-bar {
+    display: flex; align-items: center; gap: 10px;
+    position: sticky; top: 0; z-index: 35;
+    height: 56px; padding: 0 12px 0 8px;
+    background: #1f1e1c; color: #fff;
+  }
+  .m-burger {
+    width: 44px; height: 44px; display: grid; place-items: center;
+    border: 0; border-radius: 12px; background: transparent; color: #fff; cursor: pointer;
+  }
+  .m-burger:active { background: rgba(255, 255, 255, 0.1); }
+  .m-burger svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .m-logo { height: 22px; width: auto; }
+  .m-brand { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .sidebar {
+    position: fixed; top: 0; left: 0; bottom: 0;
+    width: min(86vw, 320px); height: 100vh; height: 100dvh;
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+    overflow-y: auto; overscroll-behavior: contain;
+    transform: translateX(-100%); visibility: hidden;
+    transition: transform 0.28s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s linear 0.28s;
+    z-index: 60;
+  }
+  html[data-menu="open"] .sidebar { transform: none; visibility: visible; transition-delay: 0s; box-shadow: 0 0 60px rgba(0, 0, 0, 0.45); }
+
+  .m-scrim {
+    display: block; position: fixed; inset: 0; z-index: 50;
+    background: rgba(20, 19, 17, 0.55); opacity: 0; pointer-events: none; transition: opacity 0.25s;
+  }
+  html[data-menu="open"] .m-scrim { opacity: 1; pointer-events: auto; }
+  html[data-menu="open"] body { overflow: hidden; }
+}
